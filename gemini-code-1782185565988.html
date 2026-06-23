@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>เกมภาษาอังกฤษ AR: ตามล่าน้องปลาอักษร A-Z</title>
+    <style>
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+            font-family: 'Sarabun', Arial, sans-serif; background-color: #000;
+        }
+        /* กล้องหน้าเต็มจอเป็นพื้นหลัง */
+        #webcam {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            object-fit: cover; z-index: 1; transform: scaleX(-1);
+        }
+        #game-container {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 2; display: flex; flex-direction: column;
+            justify-content: space-between; box-sizing: border-box; padding: 15px;
+        }
+        /* กล่องโจทย์ด้านบน */
+        .mission-box {
+            background: linear-gradient(135deg, #ff6b6b, #ff8e53);
+            border: 4px solid #fff; border-radius: 20px; padding: 12px;
+            text-align: center; color: #fff; box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        }
+        .mission-box h2 { margin: 0; font-size: 22px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+        .target-letter { font-size: 60px; font-weight: bold; color: #fffb00; margin: 5px 0; text-shadow: 3px 3px 0px #000; }
+
+        /* แถบคะแนนสะสม */
+        .score-box {
+            background: rgba(255, 255, 255, 0.9); border: 2px solid #ff6b6b;
+            border-radius: 10px; padding: 5px 15px; font-size: 18px; font-weight: bold;
+            color: #333; display: inline-block; margin-top: 5px;
+        }
+
+        /* แผงปุ่มอักษรปลาทะเล A-Z ด้านล่าง */
+        .alphabet-bar {
+            background: rgba(0, 0, 0, 0.7); border-top: 4px solid #fff;
+            padding: 15px 10px; border-radius: 25px 25px 0 0; margin: -15px;
+            max-height: 40vh; overflow-y: auto; /* ให้เลื่อนสกรอลล์ดูอักษรตัวอื่นได้ง่ายบนมือถือ */
+        }
+        .alphabet-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr); /* แบ่งเป็น 5 ช่องเท่าๆ กัน */
+            gap: 8px;
+            justify-items: center;
+        }
+        .letter-item {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; background: linear-gradient(135deg, #4facfe, #00f2fe);
+            border: 2px solid #fff; border-radius: 15px; width: 55px; height: 55px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2); transition: 0.1s;
+        }
+        .letter-item:active { transform: scale(0.85); }
+        .fish-icon { font-size: 16px; margin-bottom: -2px; }
+        .letter-text { font-weight: bold; font-size: 22px; color: #fff; text-shadow: 1px 1px 2px #000; }
+
+        /* หน้าต่างเฉลยตอนกดถูกหรือผิด */
+        #alert-box {
+            display: none; position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); background: white;
+            border: 5px solid #FFD700; padding: 25px; border-radius: 20px;
+            text-align: center; z-index: 99; box-shadow: 0 10px 25px rgba(0,0,0,0.5); width: 80%; max-width: 260px;
+        }
+        #alert-box h1 { margin: 0 0 10px 0; font-size: 45px; }
+        #alert-box p { margin: 0 0 20px 0; font-size: 20px; font-weight: bold; color: #333; }
+        #alert-box button {
+            background: #4CAF50; color: white; border: none; padding: 10px 30px;
+            font-size: 18px; border-radius: 10px; cursor: pointer; font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <video id="webcam" autoplay playsinline></video>
+
+    <div id="game-container">
+        <!-- ด้านบน: สุ่มโจทย์ตัวอักษรที่จะให้เด็กๆ หา -->
+        <div class="mission-box">
+            <h2>🎣 เกมตามล่าอักษร A-Z ป.1</h2>
+            <div style="font-size: 14px; margin-top: 3px;">ไหนลองหาตัวอักษรตัวนี้ซิอยู่ไหนนะ?</div>
+            <div class="target-letter" id="target-display">A</div>
+            <div class="score-box">คะแนน: <span id="score-display">0</span> คะแนน ⭐</div>
+        </div>
+
+        <!-- ด้านล่าง: แผงปุ่มปลาน้อยอักษร A ถึง Z ครบถ้วนทุกตัว -->
+        <div class="alphabet-bar">
+            <div class="alphabet-grid" id="alphabet-container">
+                <!-- วงลูปสร้างปุ่มอักษรด้วย JavaScript ด้านล่าง -->
+            </div>
+        </div>
+    </div>
+
+    <!-- หน้าต่างแจ้งเตือนเมื่อจิ้มตอบ -->
+    <div id="alert-box">
+        <h1 id="alert-icon">🎉</h1>
+        <p id="alert-text">ถูกต้องเก่งมาก!</p>
+        <button onclick="nextQuestion()">ลุยต่อ ➡️</button>
+    </div>
+
+    <script>
+        let score = 0;
+        let currentTarget = "A";
+        const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+        
+        // รายการไอคอนสัตว์ทะเลน่ารักๆ เอาไว้สุ่มใส่บนหัวอักษร
+        const seaIcons = ["🐠", "🐟", "🐡", "🦈", "🐙", "🦑", "🦐", "🦀", "🐳", "🐋", "🐬", "🦭"];
+
+        // เปิดกล้องหน้าจอคอมพิวเตอร์/มือถือ
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false })
+            .then(function(stream) { document.getElementById('webcam').srcObject = stream; })
+            .catch(function(err) { 
+                navigator.mediaDevices.getUserMedia({ video: true })
+                    .then(function(stream) { document.getElementById('webcam').srcObject = stream; });
+            });
+
+        // ฟังก์ชันสร้างปุ่มอักษร A-Z ทั้งหมดลงบนหน้าจออัตโนมัติ
+        function createAlphabetButtons() {
+            const container = document.getElementById('alphabet-container');
+            container.innerHTML = ""; // เคลียร์ค่าเก่า
+            
+            alphabet.forEach(letter => {
+                // สุ่มเลือกไอคอนสัตว์ทะเลมา 1 ตัว
+                let randomIcon = seaIcons[Math.floor(Math.random() * seaIcons.length)];
+                
+                // สร้างปุ่ม
+                const button = document.createElement('div');
+                button.className = 'letter-item';
+                button.onclick = function() { checkAnswer(letter); };
+                button.innerHTML = `<span class="fish-icon">${randomIcon}</span><span class="letter-text">${letter}</span>`;
+                
+                container.appendChild(button);
+            });
+        }
+
+        // ตรวจคำตอบเมื่อเด็กๆ จิ้มเลือกตัวอักษร
+        function checkAnswer(selectedLetter) {
+            const alertBox = document.getElementById('alert-box');
+            const alertIcon = document.getElementById('alert-icon');
+            const alertText = document.getElementById('alert-text');
+
+            if (selectedLetter === currentTarget) {
+                score += 1;
+                document.getElementById('score-display').innerText = score;
+                alertIcon.innerText = "🎉";
+                alertText.innerText = `เก่งมากค่ะ! นี่คือตัว "${currentTarget}"`;
+            } else {
+                alertIcon.innerText = "❌";
+                alertText.innerText = `อุ๊ย! ยังไม่ใช่ตัว "${currentTarget}" ลองหาใหม่อีกทีนะจ๊ะ`;
+            }
+            alertBox.style.display = "block";
+        }
+
+        // สุ่มโจทย์ตัวอักษรข้อถัดไป
+        function nextQuestion() {
+            document.getElementById('alert-box').style.display = "none";
+            
+            // สุ่มเลือกอักษรตัวใหม่จากอาร์เรย์ A-Z
+            let randomIndex = Math.floor(Math.random() * alphabet.length);
+            currentTarget = alphabet[randomIndex];
+            
+            document.getElementById('target-display').innerText = currentTarget;
+            
+            // สุ่มสลับไอคอนสัตว์ทะเลบนปุ่มใหม่ทุกรอบเพิ่มความสนุก
+            createAlphabetButtons();
+        }
+
+        // เริ่มต้นสร้างปุ่มครั้งแรกเมื่อเปิดหน้าเว็บ
+        createAlphabetButtons();
+    </script>
+</body>
+</html>
